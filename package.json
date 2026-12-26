@@ -14,7 +14,8 @@
     "preview": "opennextjs-cloudflare build && opennextjs-cloudflare preview",
     "deploy": "opennextjs-cloudflare build && opennextjs-cloudflare deploy",
     "typecheck": "tsc --noEmit",
-    "test": "vitest run"
+    "test": "vitest run",
+    "check": "rimlatch check"
   },
   "dependencies": {
     "@opennextjs/cloudflare": "^1.21.2",
@@ -26,6 +27,7 @@
     "@types/node": "^26.6.12",
     "@types/react": "^19.3.4",
     "@types/react-dom": "^19.3.0",
+    "rimlatch": "0.3.2",
     "typescript": "^7.1.2",
     "vitest": "^5.1.2",
     "wrangler": "^4.177.0"

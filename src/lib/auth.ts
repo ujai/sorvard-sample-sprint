@@ -30,3 +30,9 @@ export function requireSession(req: Request): Session | Response {
   if (!session) return Response.json({ error: "Not signed in" }, { status: 401 });
   return session;
 }
+
+/** The 403 response when the caller is not a workspace admin; undefined when allowed. */
+export function requireOrgAdmin(session: Session): Response | undefined {
+  if (session.role === "admin") return undefined;
+  return Response.json({ error: "Workspace admin access required" }, { status: 403 });
+}

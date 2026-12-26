@@ -74,7 +74,14 @@ export function getInvoice(id: string): Invoice | undefined {
   return invoices.get(id);
 }
 
-export function deleteInvoice(id: string): boolean {
+export function getInvoiceForOrg(id: string, orgId: string): Invoice | undefined {
+  const invoice = invoices.get(id);
+  return invoice && invoice.orgId === orgId ? invoice : undefined;
+}
+
+export function deleteInvoiceForOrg(id: string, orgId: string): boolean {
+  const invoice = invoices.get(id);
+  if (!invoice || invoice.orgId !== orgId) return false;
   return invoices.delete(id);
 }
 

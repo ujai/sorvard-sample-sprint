@@ -1,0 +1,21 @@
+{
+  "schemaVersion": 1,
+  "guardSymbols": [
+    "requireSession",
+    "requireOrgAdmin"
+  ],
+  "abuseControlSymbols": [
+    "checkOrigin",
+    "checkRateLimit"
+  ],
+  "tenantTables": [],
+  "tenantOwnerColumns": [
+    "orgId"
+  ],
+  "publicRoutes": [],
+  "allowedPublicEnv": [],
+  "allowedWranglerVars": [],
+  "allowedScriptOrigins": [],
+  "maxSuppressionDays": 90,
+  "suppressions": []
+}
