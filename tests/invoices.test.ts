@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it } from "vitest";
 import { GET } from "@/app/api/invoices/[id]/route";
 import { POST as exportWorkspace } from "@/app/api/workspace/export/route";
 import { SESSION_COOKIE, createSession } from "@/lib/auth";
+import { resetRateLimits } from "@/lib/rate-limit";
 import { resetStore } from "@/lib/store";
 
 const BASE = "https://app.ledgerline.example";
@@ -12,6 +13,7 @@ function cookieFor(userId: string): string {
 
 beforeEach(() => {
   resetStore();
+  resetRateLimits();
 });
 
 describe("invoices", () => {
@@ -35,7 +37,7 @@ describe("workspace export", () => {
   it("exports the workspace invoices", async () => {
     const req = new Request(`${BASE}/api/workspace/export`, {
       method: "POST",
-      headers: { cookie: cookieFor("user-alpha-admin"), "content-type": "application/json" },
+      headers: { cookie: cookieFor("user-alpha-admin"), "content-type": "application/json", origin: BASE },
       body: JSON.stringify({ orgId: "org-alpha" }),
     });
     const res = await exportWorkspace(req);
