@@ -5,10 +5,13 @@ import { getOrg, listInvoicesByOrg } from "@/lib/store";
 const EXPORT_LIMIT = 5;
 const EXPORT_WINDOW_MS = 60_000;
 
-/** Cookie-authenticated export: only the app's own origin may call it. No CORS headers are sent. */
+/**
+ * Cookie-authenticated export: only the app's own origin may call it, and a request with no `Origin` is refused.
+ * No CORS headers are sent.
+ */
 function checkOrigin(req: Request): boolean {
   const origin = req.headers.get("origin");
-  if (!origin) return true;
+  if (!origin) return false;
   try {
     return new URL(origin).origin === new URL(req.url).origin;
   } catch {
@@ -39,10 +42,27 @@ export async function POST(req: Request): Promise<Response> {
     );
   }
 
-  const body = (await req.json().catch(() => null)) as { orgId?: unknown } | null;
-  const requestedOrgId = typeof body?.orgId === "string" ? body.orgId : session.orgId;
+  // An empty body means the session workspace. Anything else must be a JSON object whose `orgId`, if sent, is a string.
+  let requestedOrgId = session.orgId;
+  const raw = await req.text();
+  if (raw.trim() !== "") {
+    let parsed: unknown;
+    try {
+      parsed = JSON.parse(raw);
+    } catch {
+      return Response.json({ error: "Invalid JSON body" }, { status: 400 });
+    }
+    if (typeof parsed !== "object" || parsed === null || Array.isArray(parsed)) {
+      return Response.json({ error: "Invalid orgId" }, { status: 400 });
+    }
+    const { orgId } = parsed as { orgId?: unknown };
+    if (orgId !== undefined) {
+      if (typeof orgId !== "string") return Response.json({ error: "Invalid orgId" }, { status: 400 });
+      requestedOrgId = orgId;
+    }
+  }
   if (requestedOrgId !== session.orgId) {
-    return Response.json({ error: "Workspace not found" }, { status: 403 });
+    return Response.json({ error: "Workspace access denied" }, { status: 403 });
   }
 
   const org = getOrg(session.orgId);

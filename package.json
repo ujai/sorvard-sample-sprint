@@ -6,7 +6,7 @@
   "description": "Ledgerline: a synthetic multi-tenant invoicing app used to demonstrate a Sorvard hardening sprint.",
   "packageManager": "pnpm@12.24.0",
   "engines": {
-    "node": ">=20.12.0"
+    "node": ">=22.19.0"
   },
   "scripts": {
     "dev": "next dev",

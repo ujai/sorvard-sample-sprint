@@ -52,6 +52,8 @@ Rollback steps:
 
 ## 5. Containment verification
 
+Ledgerline has no HTTP sign-in route, so the steps and the curl below apply to a real deployment with a sign-in flow; against this demo app the curl returns `401` before `checkOrigin` runs.
+
 After a rollback or hotfix, verify on the deployed build with two test workspaces and an anonymous session:
 
 1. `GET` own invoice returns `200`; `GET` another workspace's invoice returns `404` with no customer fields; `DELETE` another workspace's invoice returns `404` and the invoice still exists.

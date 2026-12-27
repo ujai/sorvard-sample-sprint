@@ -70,10 +70,6 @@ export function getUser(id: string): User | undefined {
   return users.get(id);
 }
 
-export function getInvoice(id: string): Invoice | undefined {
-  return invoices.get(id);
-}
-
 export function getInvoiceForOrg(id: string, orgId: string): Invoice | undefined {
   const invoice = invoices.get(id);
   return invoice && invoice.orgId === orgId ? invoice : undefined;

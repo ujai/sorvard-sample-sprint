@@ -15,30 +15,31 @@ Reviewed at the baseline commit `baseline: initial AI-built multi-tenant app`:
 The hardening commit changes both handlers and the Worker config:
 
 - Invoice `GET` and `DELETE` derive `orgId` from the verified session and call `getInvoiceForOrg` or `deleteInvoiceForOrg`. A missing id and another workspace's id return the same `404` body, so the route reveals nothing about whether the id exists. A cross-tenant delete removes nothing.
-- Workspace export now requires `requireSession` and `requireOrgAdmin`, refuses a request whose `Origin` does not match its own origin with `403`, and limits valid admin requests to five per minute per workspace with `checkRateLimit` and `429` plus `Retry-After`.
-- A body `orgId` that does not match the session's workspace returns `403`. The response exports only the session workspace and includes `orgId`.
+- Workspace export now requires `requireSession` and `requireOrgAdmin`, refuses with `403` a request whose `Origin` is absent or does not match its own origin exactly, and limits admin requests to five per minute per workspace with `checkRateLimit` and `429` plus `Retry-After`.
+- The export body is validated before use. An empty body means the session workspace. Malformed JSON, a body that is not a JSON object, or an `orgId` that is not a string returns `400`. A body `orgId` that does not match the session's workspace returns `403`. The response exports only the session workspace and includes `orgId`.
 - The reflected credentialed CORS headers are gone. Export and preflight send no `Access-Control-Allow-Origin` or `Access-Control-Allow-Credentials` header. The app has no cross-origin browser consumer, so strict same-origin is the allowlist. If a partner integration needs access later, add an explicit origin allowlist with token auth and no credentials.
 - `wrangler.jsonc` sets `workers_dev: false` and `preview_urls: false`.
+- The store no longer exports an unscoped invoice lookup. Handlers can only reach invoices through `getInvoiceForOrg`, `deleteInvoiceForOrg` and `listInvoicesByOrg`.
 
-## Guaranteed runtime workflows
+## Verified handler workflows
 
 Two customer-data workflows are locked in by `tests/cross-tenant.test.ts`. Both fail on the baseline handlers and pass on `main`.
 
-1. **Invoice read and delete isolation.** Signed in as a Tenant A admin, the test reads and deletes Tenant A's own invoice (`200` then `204`), then tries to `GET` and `DELETE` Tenant B's invoice. Both return `404`, the response body names no Tenant B fields, and Tenant B's invoice is still in the store afterwards. Anonymous reads and deletes return `401`.
-2. **Workspace export access control.** Anonymous export returns `401` with no CORS headers. A workspace member returns `403`. A Tenant A admin asking for Tenant B returns `403` with no Tenant B invoice names. A cross-origin request returns `403` and no origin or credentials header is reflected. The preflight returns `204` without reflecting an arbitrary origin. An own-workspace export returns only Tenant A invoices and no CORS headers. The sixth export in a minute returns `429` with `Retry-After`.
+1. **Invoice read and delete isolation.** Signed in as a Tenant A admin, the test reads and deletes Tenant A's own invoice (`200` then `204`), then tries to `GET` and `DELETE` Tenant B's invoice. Both return `404`, the response body names no Tenant B fields, and Tenant B's invoice is still in the store afterwards. An unknown id returns the same `404` status and `{ error: "Invoice not found" }` body as another workspace's id, for both `GET` and `DELETE`. Anonymous reads and deletes return `401`.
+2. **Workspace export access control.** Anonymous export returns `401` with no CORS headers. A workspace member returns `403` with `{ error: "Workspace admin access required" }`. A Tenant A admin asking for Tenant B returns `403` with `{ error: "Workspace access denied" }` and no Tenant B invoice names. A cross-origin request and a request with no `Origin` header each return `403` with `{ error: "Cross-origin request refused" }`, and no origin or credentials header is reflected. Malformed JSON returns `400` with `{ error: "Invalid JSON body" }`; a non-object body or a non-string `orgId` returns `400` with `{ error: "Invalid orgId" }`; an empty body exports the session workspace. The preflight returns `204` without reflecting an arbitrary origin. An own-workspace export returns only Tenant A invoices and no CORS headers. The sixth export in a minute returns `429` with `Retry-After`, another workspace still gets `200` in the same window, and refused member attempts do not spend the workspace quota.
 
 Verification run after the final edit:
 
 ```text
 $ pnpm test
  Test Files  2 passed (2)
-      Tests  14 passed (14)
+      Tests  22 passed (22)
 
 $ pnpm typecheck
 (no output, exit 0)
 ```
 
-The full test suite (3 happy-path invoice tests plus 11 cross-tenant tests) was run against the baseline commit with `tests/cross-tenant.test.ts` copied in and produced `Tests  9 failed | 5 passed (14)`: both invoice isolation cases, anonymous and unauthorised export, cross-origin handling, preflight reflection and the rate limit all failed as expected.
+The full test suite (the 3 original tests in `tests/invoices.test.ts` plus the 19 tests in `tests/cross-tenant.test.ts`, 22 in total) was run against the baseline commit `e36aee4` with `tests/cross-tenant.test.ts` copied in to a fresh worktree and produced `Test Files 1 failed | 1 passed (2)` and `Tests 17 failed | 5 passed (22)`: every cross-tenant read, delete, export access, origin, body validation and rate-limit case failed as expected, and only the 3 original invoice tests and the 2 tests that use the app's own workspace or no session at all passed.
 
 ## Static gate: rimlatch
 
@@ -77,13 +78,12 @@ These were left out of this sprint on purpose. Estimates are rough engineering e
 | Delete role policy | Any workspace member can delete its own workspace's invoice. Decide whether deletes are admin-only and add a test. | 1 to 2 hours |
 | Explicit CSRF token | Export relies on same-origin checks and writes rely on browser preflights. A double-submit or header token adds defence in depth for cookie sessions. | 0.5 day |
 | Security headers | CSP, HSTS, `X-Content-Type-Options`, `Referrer-Policy` and frame ancestors are not set yet. Configure in middleware or `_headers` and check with `rimlatch probe`. | 0.5 day plus verification |
-| Supply-chain pins | GitHub Actions references use major tags in this sample. Pin each action to a reviewed commit SHA and add Dependabot or similar. | 1 hour |
 | Real data layer | The in-memory synthetic store is not production code. A real database needs org-scoped queries or row-level security and its own migration and backup plan. | Design dependent |
 
 ## Handover checklist
 
 - `pnpm install --frozen-lockfile && pnpm typecheck && pnpm test && pnpm check` passes on `main`.
-- Both runtime workflows above are covered by `tests/cross-tenant.test.ts` and were shown to fail on the baseline commit.
+- Both handler workflows above are covered by `tests/cross-tenant.test.ts` and were shown to fail on the baseline commit.
 - `rimlatch.lock.json` and `rimlatch.policy.json` are committed and the CI workflow runs the gate.
-- The repository is local only; no GitHub remote or website deployment was created or pushed.
+- The repository is published at https://github.com/ujai/sorvard-sample-sprint; no production deployment exists.
 - `ROLLBACK.md` covers triage, rollback and containment if either the tests or the gate fail later.
